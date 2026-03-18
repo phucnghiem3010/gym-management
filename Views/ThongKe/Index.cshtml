@@ -1,0 +1,207 @@
+@model ThongKeViewModel
+@{
+    ViewData["Title"] = "Thống kê & Báo cáo";
+    var thangLabels = "[\"Th1\",\"Th2\",\"Th3\",\"Th4\",\"Th5\",\"Th6\",\"Th7\",\"Th8\",\"Th9\",\"Th10\",\"Th11\",\"Th12\"]";
+    var thangData = "[" + string.Join(",", Model.DoanhThuTheoThang) + "]";
+    var topLabels = "[" + string.Join(",", Model.TopGoiTap.Select(x => $"\"{x.TenGoi}\"")) + "]";
+    var topData = "[" + string.Join(",", Model.TopGoiTap.Select(x => x.SoLuotDangKy)) + "]";
+}
+
+<div class="page-header">
+    <div>
+        <h1 class="page-title"><i class="bi bi-graph-up-arrow text-primary me-2"></i>Dashboard</h1>
+        <p class="page-subtitle">Thống kê tổng quan hệ thống</p>
+    </div>
+    <div class="d-flex gap-2 align-items-center">
+        <form method="get" class="d-flex gap-2">
+            <select name="nam" class="form-select form-select-sm" id="selectNam" onchange="this.form.submit()">
+                @for (int y = DateTime.Now.Year; y >= DateTime.Now.Year - 4; y--)
+                {
+                    <option value="@y" selected="@(y == Model.Nam)">Năm @y</option>
+                }
+            </select>
+        </form>
+        <a asp-action="ExportExcel" asp-route-nam="@Model.Nam" class="btn btn-success btn-sm" id="btnExportExcel">
+            <i class="bi bi-file-earmark-excel me-1"></i>Xuất Excel
+        </a>
+    </div>
+</div>
+
+<!-- Stats Row -->
+<div class="row g-4 mb-4">
+    <div class="col-md-3">
+        <div class="stat-card">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-card-value">@Model.DoanhThuThang.ToString("N0")</div>
+                    <div class="stat-card-label">Doanh thu tháng @Model.Thang (VNĐ)</div>
+                </div>
+                <i class="bi bi-currency-exchange stat-card-icon"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card green">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-card-value">@Model.SoHoiVienHoatDong</div>
+                    <div class="stat-card-label">Hội viên đang hoạt động</div>
+                </div>
+                <i class="bi bi-people-fill stat-card-icon"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card red">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-card-value">@Model.SoHoiVienHetHan</div>
+                    <div class="stat-card-label">Hội viên hết hạn</div>
+                </div>
+                <i class="bi bi-person-x stat-card-icon"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card orange">
+            <div class="d-flex align-items-center justify-content-between">
+                <div>
+                    <div class="stat-card-value">@Model.DoanhThuTheoThang.Sum().ToString("N0")</div>
+                    <div class="stat-card-label">Tổng doanh thu @Model.Nam (VNĐ)</div>
+                </div>
+                <i class="bi bi-graph-up stat-card-icon"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+    <div class="col-lg-8">
+        <div class="card h-100">
+            <div class="card-body">
+                <h6 class="fw-bold text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:1px">
+                    Doanh thu theo tháng - @Model.Nam
+                </h6>
+                <canvas id="revenueChart" style="height:280px;max-height:280px"></canvas>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-4">
+        <div class="card h-100">
+            <div class="card-body">
+                <h6 class="fw-bold text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:1px">
+                    Top gói tập
+                </h6>
+                <canvas id="packageChart" style="height:280px;max-height:280px"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top packages Table -->
+<div class="card">
+    <div class="card-body">
+        <h6 class="fw-bold text-muted mb-3" style="font-size:.8rem;text-transform:uppercase;letter-spacing:1px">
+            Chi tiết gói tập phổ biến
+        </h6>
+        <div class="table-responsive">
+            <table class="table table-hover mb-0">
+                <thead>
+                    <tr>
+                        <th>Hạng</th>
+                        <th>Gói tập</th>
+                        <th>Số lượt đăng ký</th>
+                        <th>Tổng doanh thu</th>
+                        <th>Tỷ lệ</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @{
+                        var totalReg = Model.TopGoiTap.Sum(x => x.SoLuotDangKy);
+                    }
+                    @foreach (var (item, i) in Model.TopGoiTap.Select((x, i) => (x, i)))
+                    {
+                        var pct = totalReg > 0 ? (item.SoLuotDangKy * 100.0 / totalReg) : 0;
+                        <tr>
+                            <td>
+                                @if (i == 0) { <span class="badge bg-warning text-dark"><i class="bi bi-trophy-fill"></i> #1</span> }
+                                else if (i == 1) { <span class="badge bg-secondary">#2</span> }
+                                else if (i == 2) { <span class="badge bg-danger">#3</span> }
+                                else { <span class="text-muted">#@(i + 1)</span> }
+                            </td>
+                            <td class="fw-semibold">@item.TenGoi</td>
+                            <td>@item.SoLuotDangKy lượt</td>
+                            <td class="text-success fw-semibold">@item.TongDoanhThu.ToString("N0") ₫</td>
+                            <td style="min-width:150px">
+                                <div class="progress" style="height:6px">
+                                    <div class="progress-bar" style="width:@pct.ToString("F0")%;background:var(--accent)"></div>
+                                </div>
+                                <small class="text-muted">@pct.ToString("F1")%</small>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        // Revenue chart
+        const ctx1 = document.getElementById('revenueChart').getContext('2d');
+        new Chart(ctx1, {
+            type: 'bar',
+            data: {
+                labels: @Html.Raw(thangLabels),
+                datasets: [{
+                    label: 'Doanh thu (VNĐ)',
+                    data: @Html.Raw(thangData),
+                    backgroundColor: 'rgba(108,99,255,0.8)',
+                    borderColor: '#6c63ff',
+                    borderWidth: 1,
+                    borderRadius: 8
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: { legend: { display: false } },
+                scales: {
+                    y: {
+                        beginAtZero: true,
+                        ticks: {
+                            callback: val => new Intl.NumberFormat('vi-VN').format(val) + '₫'
+                        },
+                        grid: { color: '#f0f0f0' }
+                    },
+                    x: { grid: { display: false } }
+                }
+            }
+        });
+
+        // Top packages doughnut
+        const ctx2 = document.getElementById('packageChart').getContext('2d');
+        new Chart(ctx2, {
+            type: 'doughnut',
+            data: {
+                labels: @Html.Raw(topLabels),
+                datasets: [{
+                    data: @Html.Raw(topData),
+                    backgroundColor: ['#6c63ff','#10b981','#f59e0b','#ef4444','#8b5cf6'],
+                    borderWidth: 0
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { font: { size: 11 } } }
+                },
+                cutout: '65%'
+            }
+        });
+    </script>
+}
